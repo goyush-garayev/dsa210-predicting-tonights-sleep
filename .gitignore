@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- PRIVATE HEALTH DATA: never commit ---
+data/raw/
+data/processed/
+Takeout/
+*.zip
