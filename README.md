@@ -27,7 +27,7 @@ The rest of this page is the full version, with the method and all the numbers.
 
 ![90 nights of deep sleep](figures/deep_sleep_90_nights.png)
 
-![Two sleep algorithms disagree](figures/two_algorithms.png)
+<p align="center"><img src="figures/two_algorithms.png" width="430" alt="Two sleep algorithms disagree"></p>
 
 ## The question
 
