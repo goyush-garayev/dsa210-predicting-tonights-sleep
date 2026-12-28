@@ -167,3 +167,7 @@ python story/make_story.py
 ```
 
 I used Python 3.12. The last line needs Microsoft Edge or Google Chrome.
+
+## AI assistance
+
+AI was used in this project.
