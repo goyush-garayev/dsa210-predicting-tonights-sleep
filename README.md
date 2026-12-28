@@ -61,7 +61,7 @@ That leaves **86 nights** for prediction.
 
 ## The method
 
-**No peeking.** Features stop at 21:00, at least two hours before my earliest bedtime. Last night's sleep, HRV, breathing rate and skin temperature are allowed, tonight's are not. For resting heart rate and Cardio Load I use yesterday's. Google's own scores are never used.
+**No peeking.** Features stop at 21:00, about two hours before my earliest bedtime (22:59). Last night's sleep, HRV, breathing rate and skin temperature are allowed, tonight's are not. For resting heart rate and Cardio Load I use yesterday's. Google's own scores are never used.
 
 **Two simple guesses to beat:** "my average so far" and "same as last night".
 
