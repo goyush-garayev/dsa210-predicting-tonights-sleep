@@ -1,109 +1,108 @@
 # Predicting tonight's sleep from a full day of body signals
 
-**Main finding: at 21:00, my watch data could not predict tonight's deep sleep any better than guessing my average. But exercising after about 22:00 was linked to roughly 21 minutes less deep sleep (a hint from 7 nights, not a proof).**
+### 👉 [Open the presentation (10 pages, simple words)](STORY.pdf)
+
+*If GitHub does not show it, [download it here](STORY.pdf?raw=true). No data science knowledge needed.*
+
+<p align="center"><a href="STORY.pdf"><img src="figures/story_cover.png" width="300" alt="Cover of the presentation"></a></p>
+
+My DSA 210 project. I took 90 days of data from my own watch and asked two questions:
+
+1. It is 21:00. **Can I predict how much deep sleep I will get tonight?**
+2. **Is there an hour when it is too late to exercise?**
+
+## Short answer
+
+- **No, I could not predict it.** My best model was wrong by 16.5 minutes on a typical night. Just saying "my usual average" was wrong by 16.8. That is basically the same.
+- **Maybe around 22:00.** When I exercised after 22:00, I got about 21 minutes less deep sleep. But this is only 7 nights, and only 4 of them were below my usual. So it is a hint, not a proof.
+- **The watch is not sure either.** It scores every night with two methods, and they are 22 minutes apart on a typical night.
 
 ![Cutoff-hour curve](figures/cutoff_curve.png)
 
-*How to read it: each dot compares nights with exercise after that hour to nights without. The shaded area is the 95% uncertainty range. Hollow dots rest on fewer than 15 late nights.*
+*Each dot compares nights with exercise after that hour to nights without. The shaded area shows how wrong the estimate could be (95% range). Empty dots have fewer than 15 late nights.*
 
-<table>
-<tr>
-<td width="32%"><a href="STORY.pdf"><img src="figures/story_cover.png" alt="Cover of the illustrated story"></a></td>
-<td>
+## 1. The data
 
-### New to data science? Start here
+It is only my own Google Health export. I did not use any outside data.
 
-**[Read the 4-page illustrated story](STORY.pdf)**
+- **When:** 19 August to 16 November 2026, exactly 90 days
+- **What:** about 3.3 million heart rate readings, plus steps, distance, calories, active minutes, Active Zone Minutes and sleep stages
+- **Private:** the raw data and the table with my nights are not in this repo, because it is my health data
 
-It has no jargon and takes about three minutes. It opens right here on GitHub.
+"Active Zone Minutes" (AZM) are minutes with a raised heart rate. I use them to decide if I exercised.
 
-The rest of this page is the full version, with the method and all the numbers.
+![My average day](figures/average_day.png)
 
-</td>
-</tr>
-</table>
+*My average day. About two thirds of my zone minutes are after 17:00, so I mostly exercise in the evening. That is why I asked the second question.*
+
+### Problems I had to fix
+
+The data was not clean. These are the main things I changed, and why:
+
+| Problem | What I did |
+|---|---|
+| All times are in UTC, and I was in three time zones | Changed every day to my local time, so 21:00 is really my 21:00 |
+| I usually go to bed after midnight | My day goes from 05:00 to 05:00, so a sleep at 00:40 still belongs to the evening before |
+| On 9 days in October the calories were saved twice | Kept the bigger value for each minute |
+| Every night has two sleep scores (`v1` and `v2`) | Used `v1` everywhere, then checked the main results again with `v2` |
+| On 3 days I did not wear the watch enough | Removed them, because missing data is not zero |
+| 18 August was only 20% complete | Started from 19 August |
+| The first night has no "last night" | Removed it from the prediction |
+
+After this I had **86 nights** to work with. The full list is in [DATA_REPORT.md](DATA_REPORT.md).
+
+## 2. How I tested it
+
+**No looking into the future.** The models only see what I could know at 21:00: my day until then, and last night's sleep. My earliest bedtime was 22:59, so there are about two hours in between. I also did not use Google's own scores, because they are made from the sleep I want to predict.
+
+**Simple guesses first.** A model is only useful if it beats something very simple. I used two: "my average so far" and "same as last night".
+
+**Four models:** ridge, lasso, K-nearest neighbours and gradient boosting, with 16 features.
+
+**One night at a time.** I trained on the first 45 nights and predicted the next one. Then I added that night and predicted the next, until the end. I never shuffled the nights, because then the model would learn from the future.
+
+## 3. What I found
+
+### The models did not beat a simple guess
 
 ![Models against simple guesses](figures/models_vs_baselines.png)
 
-![90 nights of deep sleep](figures/deep_sleep_90_nights.png)
-
-<p align="center"><img src="figures/two_algorithms.png" width="430" alt="Two sleep algorithms disagree"></p>
-
-## The question
-
-It is 21:00. I know how much I moved today, how my heart behaved, and how I slept last night. **Can I predict tonight's deep sleep and sleep efficiency?**
-
-And a twist: **is there an hour after which exercise starts to cost me deep sleep?**
-
-## The data
-
-- **Source:** only my own wearable export (Google Health). No outside data.
-- **Window:** **19 August 2026 to 16 November 2026, exactly 90 days.** The export starts on 18 August, but that day is only 20% complete.
-- **Size:** about 3.3 million heart rate readings, plus minute-by-minute steps, distance, calories, active minutes and Active Zone Minutes (AZM, minutes with a raised heart rate).
-- **Privacy:** the raw data and the nightly table are private and not in this repository.
-
-[DATA_REPORT.md](DATA_REPORT.md) lists every metric and every problem I found.
-
-### Cleaning rules
-
-| Rule | Why |
-|---|---|
-| Drop 18 August | Partial day |
-| Convert every timestamp from UTC to my local clock | I was in UTC+4, then UTC+3, with a short trip in UTC+2. "21:00" must mean my 21:00 |
-| A day runs from 05:00 to 05:00 | I usually go to bed after midnight |
-| Give each sleep to the evening it belongs to | A sleep starting 00:40 on the 20th is the night of the 19th |
-| Flag days when the watch was worn less than 80% of the time before 21:00, or less than 50% of the evening | Missing is not zero. 3 days flagged and removed |
-| Keep the larger value when a calorie minute appears twice | 9 days in October were stored twice, once with only the resting value |
-| Use one sleep algorithm (`v1`) everywhere | The export stores each night twice with different results. `v1` keeps nights in one piece |
-| Remove 19 August from prediction | It has no "last night" inside the window |
-
-That leaves **86 nights** for prediction.
-
-## The method
-
-**No peeking.** Features stop at 21:00, about two hours before my earliest bedtime (22:59). Last night's sleep, HRV, breathing rate and skin temperature are allowed, tonight's are not. For resting heart rate and Cardio Load I use yesterday's. Google's own scores are never used.
-
-**Two simple guesses to beat:** "my average so far" and "same as last night".
-
-**Models:** ridge, lasso, K-nearest neighbours and gradient boosting, on 16 features.
-
-**Testing:** walk forward in time. Train on the first 45 nights, predict the next one, add it, repeat. Nothing is shuffled.
-
-**Uncertainty:** bootstrap ranges that redraw blocks of nights in a row, because neighbouring nights are related.
-
-## Results
-
-### 1. The models do not beat a simple guess
-
-MAE is the typical miss (smaller is better). R² is 1 for perfect and 0 for "no better than the average".
-
-| Deep sleep, 41 test nights | MAE in minutes (95% range) | R² (95% range) |
+| Deep sleep, 41 test nights | Typical miss in minutes (95% range) | R² (95% range) |
 |---|---|---|
 | **My average so far** | **16.8** (12.3 to 21.4) | -0.03 (-0.28 to 0.00) |
 | Same as last night | 26.6 (18.6 to 33.8) | -1.72 (-2.15 to -0.93) |
-| K-nearest nights | 16.5 (12.0 to 20.8) | -0.01 (-0.25 to 0.12) |
+| K-nearest neighbours | 16.5 (12.0 to 20.8) | -0.01 (-0.25 to 0.12) |
 | Lasso | 16.6 (11.8 to 21.8) | -0.04 (-0.39 to 0.05) |
 | Ridge | 17.2 (12.3 to 22.3) | -0.13 (-0.42 to 0.01) |
 | Gradient boosting | 18.7 (13.7 to 23.5) | -0.29 (-0.86 to -0.04) |
 
-**Efficiency** is the same story: my average misses by 2.9 points, the best model (lasso) by 3.0.
+The typical miss is the MAE. An R² of 1 is perfect, and 0 means "not better than the average". All of mine are below 0.
 
-This is a negative result, and I did not keep tuning until something looked good.
+Sleep efficiency gave the same result. My average misses by 2.9 points and the best model by 3.0.
+
+I did not keep changing the models until something looked good. This is the result I got.
+
+### Why it did not work
+
+**My sleep has no memory.** Last night tells almost nothing about tonight. I checked 14 nights back and every bar is inside the gray zone, so it can all be chance (Ljung-Box p = 0.86).
+
+![Does my sleep have a memory](figures/sleep_memory.png)
+
+**The model is wrong on the nights that matter.** It always stays near the middle. On normal nights the best model is about 8 minutes off, but on my best and worst nights it is about 21 minutes off.
 
 ![Predicted and real nights](figures/predicted_vs_actual.png)
 
-### 2. Why not?
+**The answer itself is not clear.** The two sleep scores of the same night do not agree well (correlation 0.46). Even if I remove the constant gap between them, they are still about 17 minutes apart. My models miss by about the same.
 
-- **The answer itself is blurry.** Two algorithms scored the same nights and agree only weakly on deep sleep (correlation 0.46). After removing their constant gap they still differ by about 17 minutes, as much as my models miss.
-- **Sleep has almost no memory.** The correlation between one night and the next is 0.06.
-- **Few nights.** With 86 nights only strong effects are visible.
-- **Missing causes.** Caffeine, stress, meals, light and naps are not in the features.
+<p align="center"><img src="figures/two_algorithms.png" width="430" alt="Two sleep algorithms disagree"></p>
 
-### 3. The cutoff hour
+**Some things are missing.** I have no data about caffeine, stress, food or light. I also did not use naps. And 86 nights is not a lot.
 
-For each hour I compare nights with at least 10 AZM after it to the others, adjusting for earlier exercise, last night's sleep length and weekends.
+### The 22:00 question
 
-| Exercise after | Late nights | Change in deep sleep | 95% range |
+For each hour I compared nights with at least 10 zone minutes after it to the other nights. I also took into account exercise earlier that day, how long I slept last night, and weekends.
+
+| Exercise after | Nights | Change in deep sleep | 95% range |
 |---|---|---|---|
 | 17:00 | 37 | +4.9 min | -5.2 to +16.3 |
 | 19:00 | 30 | -0.2 min | -10.3 to +10.9 |
@@ -111,54 +110,82 @@ For each hour I compare nights with at least 10 AZM after it to the others, adju
 | 21:00 | 12 | -11.1 min | -27.6 to +7.0 |
 | **22:00** | **7** | **-21.4 min** | **-39.9 to -0.2** |
 
-- **Could it be luck?** Shuffling my nights 2,000 times gives a dip this strong in about 3% of cases (p = 0.029, looking only for a cost and counting all nine hours).
-- **Does it hold?** It stays at -20 when I adjust for my move, between -13 and -28 when I drop any one late night, and at -28 with the second algorithm. With a softer definition of exercise (5+ AZM) it shrinks to -8.
-- **Is exercise the cause?** I cannot say. On those nights I also went to bed about 45 minutes later, so the late night itself may be the reason.
-- **At 19:00, four causal methods** (naive, matching, inverse propensity weighting, outcome model) all give an effect within 1 minute of zero.
+Then I tried to break this result:
 
-### 4. Which single signals carry anything?
+- **Can it be luck?** I shuffled my nights 2,000 times. A dip this strong came out about 3% of the time (p = 0.029).
+- **Is it only one bad night?** Partly. My worst night is one of the 7. Without it the dip goes from 21 to 13 minutes.
+- **Is it because I moved?** I moved on 25 September. When I take that into account, the dip is still 20 minutes.
+- **Does the other sleep score show it?** Yes, 28 minutes.
+- **What if I count lighter exercise too?** With 5 zone minutes instead of 10, it drops to 8 minutes.
+
+![Late exercise nights one by one](figures/late_nights.png)
+
+**I can't say that exercise is the reason.** On those 7 nights I also went to bed about 48 minutes later. Maybe the late exercise pushed my bedtime, or maybe I was staying up late anyway. I did not adjust for bedtime on purpose. In the causal inference lecture we learned not to adjust for something the treatment can change.
+
+I also used the causal methods from the lecture for 19:00, where the groups are more equal (30 against 56 nights). The naive comparison, matching, IPW and the outcome model all gave less than 1 minute of difference. So exercise around that time looks fine for me.
+
+### Other things I checked
+
+- **48 single signals.** Nine looked interesting, but only one stayed after the correction for many tests: last night's breathing rate and tonight's HRV (+0.37). Nothing stayed for deep sleep or efficiency.
+- **Quiet and busy days.** K-Means found two kinds of days. On busy days I had 73 zone minutes, on quiet days 10. Deep sleep was almost the same: 106 and 102 minutes.
+- **Going to bed later than usual** came with about 13 minutes less deep sleep (corrected p = 0.02).
+- **After I moved** my deep sleep was about 11 minutes lower (corrected p = 0.03). The season, my routine and the time zone changed at the same time, so I don't know which one it was.
+- **Hard training days** did not clearly change my sleep or HRV on the next three nights.
+
+<details>
+<summary><b>More charts and smaller results</b></summary>
+
+**All 90 nights**
+
+![90 nights of deep sleep](figures/deep_sleep_90_nights.png)
+
+**All 48 signal tests**
 
 ![Single signals](figures/single_signals.png)
 
-I tested 48 pairs. Nine looked interesting, but **only one survives** correction for so many tests: breathing rate last night and tonight's HRV (+0.37). None survives for deep sleep or efficiency.
-
-### 5. Other things I looked at
-
-- **Tonight's HRV:** ridge misses slightly less than my average (0.27 against 0.30 on a log scale), but its R² is below zero and it does not clearly beat "same as last night". I do not count it as a success.
-- **Second sleep algorithm:** K-nearest nights beat my average by 1.8 minutes (0.8 to 3.5), but R² is still below zero (-0.06), and it is one good result among many comparisons.
-- **After a hard day** (top quarter of Cardio Load): no change in deep sleep or HRV on the following three nights survives correction.
-- **The move:** deep sleep was about 11 minutes lower after 25 September (corrected p = 0.03). Season, routine and time zone all changed together, so I cannot name the cause.
-- **Going to bed later than usual** went with about 13 minutes less deep sleep (corrected p = 0.02).
-
-<details>
-<summary><b>What the models look at (coefficients and SHAP)</b></summary>
+**What the models look at.** Ridge made every coefficient almost zero. Gradient boosting looks mostly at afternoon heart rate. But these models did not beat the average, so this says something about the models, not about my body.
 
 ![Coefficients and SHAP](figures/what_models_look_at.png)
 
-Ridge pushed every coefficient close to zero: the largest changes the prediction by a quarter of a minute. Gradient boosting leans most on afternoon heart rate. Since neither beats the average, this describes the models, not a law about my body.
+**Tonight's HRV.** Ridge was a bit better than my average (0.27 against 0.30 on a log scale). But its R² is below zero and it does not clearly beat "same as last night", so I don't count it as a success.
+
+**The second sleep score.** With `v2`, K-nearest neighbours beat my average by 1.8 minutes (0.8 to 3.5). But R² is still below zero, and this is one good result out of many tries.
 
 </details>
 
-## Limits
+## 4. What this project can't tell
 
-- One person, one device, 90 days. This does not say anything about other people.
-- The most interesting result rests on 7 nights.
-- This is observation, not an experiment. A fair test would decide early or late training by coin flip and keep bedtime fixed.
-- A wrist tracker estimates sleep stages. It is not a sleep lab.
+- It is one person, one watch and 90 days. It may be different for you.
+- The 22:00 result comes from 7 nights.
+- I only watched what happened, I did not run an experiment. A better test would be to flip a coin every evening (early or late exercise) and keep the same bedtime.
+- A watch only estimates sleep stages. It is not a sleep lab.
+- All 41 test nights are after I moved, so the models were not tested on my life before that.
 
-## Course tools I used
+## 5. What I used from the course
 
-| Notebook | From the recitations | Added for this project |
-|---|---|---|
-| [1. Data check](notebooks/01_data_check.ipynb) | pandas, first inspection, missing values, scatter plot | time zone test |
-| [2. Nightly table](notebooks/02_build_nightly_table.ipynb) | loops, functions, `groupby`, cleaning, `describe` | leakage checks |
-| [3. Explore and test](notebooks/03_explore_and_test.ipynb) | histograms, bar charts, Spearman heatmap, Welch's t-test, chi-square, K-Means, PCA, silhouette | correction for many tests |
-| [4. Cutoff hour](notebooks/04_cutoff_hour.ipynb) | linear regression, propensity scores, matching, IPW, potential outcome model | block bootstrap, shuffle test |
-| [5. Prediction](notebooks/05_predict_sleep.ipynb) | `train_test_split`, linear regression, KNN, `StandardScaler`, `GridSearchCV`, RMSE, R², overfitting | ridge, lasso, gradient boosting, walk-forward test, SHAP |
+| Lecture | Where I used it |
+|---|---|
+| Introduction to EDA | Checking missing, doubled and strange values ([notebook 1](notebooks/01_data_check.ipynb), [2](notebooks/02_build_nightly_table.ipynb)) |
+| Data Visualization | One meaning for each colour, showing uncertainty, text labels next to colours |
+| Hypothesis Testing | Welch's t-test, ANOVA, confidence intervals, correction for many tests ([notebook 3](notebooks/03_explore_and_test.ipynb)) |
+| Chi-Square Tests | Late exercise and poor nights: no link found, p = 0.37 (notebook 3) |
+| Clustering, Dimensionality Reduction | K-Means, silhouette score and PCA on my days (notebook 3) |
+| Causal Inference | Confounders, propensity score, matching, IPW, outcome model ([notebook 4](notebooks/04_cutoff_hour.ipynb)) |
+| Regression | Linear, ridge and lasso regression, baseline, data leakage, overfitting ([notebook 5](notebooks/05_predict_sleep.ipynb)) |
+| Classification | K-nearest neighbours and scaling, but for a number and not a class (notebook 5) |
+| Time Series | Testing only on later nights, naive forecast, ACF, Ljung-Box test (notebook 5, [6](notebooks/06_extra_checks.ipynb)) |
+| Data Privacy & Ethics | Keeping my raw data private, looking at errors by group (notebook 6) |
 
-## How to run
+I also used a few things on top of the lectures and recitations: gradient boosting, SHAP, block bootstrap and the shuffle test.
 
-You need your own export, because mine is private. Put the metric folders from `Physical Activity_GoogleData` in `data/raw/`, and the `UserSleeps` and `UserSleepStages` files in `data/raw/Sleep/`. The study dates are set in `notebooks/helpers.py`.
+## 6. How to run it
+
+You need your own export, because mine is private.
+
+1. Put the metric folders from `Physical Activity_GoogleData` in `data/raw/`
+2. Put the `UserSleeps` and `UserSleepStages` files in `data/raw/Sleep/`
+3. Change the dates in `notebooks/helpers.py`
+4. Run:
 
 ```bash
 pip install -r requirements.txt
@@ -166,7 +193,7 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/0*.ipynb
 python story/make_story.py
 ```
 
-I used Python 3.12. The last line needs Microsoft Edge or Google Chrome.
+I used Python 3.12. The last line makes the presentation and needs Microsoft Edge or Google Chrome.
 
 ## AI assistance
 
